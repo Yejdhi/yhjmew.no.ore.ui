@@ -14,7 +14,8 @@ import java.security.PrivateKey;
 import java.security.cert.X509Certificate;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
+
+import yhjmew.no.ore.ui.utils.Utils;
 
 public class SignatureManager {
 

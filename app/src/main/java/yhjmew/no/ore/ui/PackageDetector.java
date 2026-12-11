@@ -14,6 +14,8 @@ import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
+import yhjmew.no.ore.ui.utils.Utils;
+
 public class PackageDetector {
 
     private static final int RES_XML_TYPE = 0x0003;

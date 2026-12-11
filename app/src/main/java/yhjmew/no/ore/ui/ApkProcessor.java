@@ -1,27 +1,38 @@
 package yhjmew.no.ore.ui;
 
+
 import android.content.Context;
 import android.content.SharedPreferences;
 import android.net.Uri;
 import android.os.Environment;
+import android.util.Log;
 
-import org.jf.dexlib2.Opcodes;
-import org.jf.dexlib2.DexFileFactory;
-import org.jf.dexlib2.Opcode;
-import org.jf.dexlib2.iface.ClassDef;
-import org.jf.dexlib2.iface.DexFile;
-import org.jf.dexlib2.iface.Method;
-import org.jf.dexlib2.iface.MethodImplementation;
-import org.jf.dexlib2.iface.instruction.Instruction;
-import org.jf.dexlib2.immutable.ImmutableMethod;
-import org.jf.dexlib2.immutable.ImmutableMethodImplementation;
-import org.jf.dexlib2.immutable.instruction.ImmutableInstruction35c;
-import org.jf.dexlib2.immutable.reference.ImmutableMethodReference;
-import org.jf.dexlib2.rewriter.DexRewriter;
-import org.jf.dexlib2.rewriter.MethodRewriter;
-import org.jf.dexlib2.rewriter.Rewriter;
-import org.jf.dexlib2.rewriter.RewriterModule;
-import org.jf.dexlib2.rewriter.Rewriters;
+import com.android.tools.smali.dexlib2.DexFileFactory;
+import com.android.tools.smali.dexlib2.Opcode;
+import com.android.tools.smali.dexlib2.Opcodes;
+import com.android.tools.smali.dexlib2.iface.ClassDef;
+import com.android.tools.smali.dexlib2.iface.DexFile;
+import com.android.tools.smali.dexlib2.iface.ExceptionHandler;
+import com.android.tools.smali.dexlib2.iface.Method;
+import com.android.tools.smali.dexlib2.iface.MethodImplementation;
+import com.android.tools.smali.dexlib2.iface.TryBlock;
+import com.android.tools.smali.dexlib2.iface.debug.DebugItem;
+import com.android.tools.smali.dexlib2.iface.instruction.Instruction;
+import com.android.tools.smali.dexlib2.iface.instruction.ReferenceInstruction;
+import com.android.tools.smali.dexlib2.iface.reference.MethodReference;
+import com.android.tools.smali.dexlib2.iface.reference.Reference;
+import com.android.tools.smali.dexlib2.immutable.ImmutableExceptionHandler;
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethod;
+import com.android.tools.smali.dexlib2.immutable.ImmutableMethodImplementation;
+import com.android.tools.smali.dexlib2.immutable.ImmutableTryBlock;
+import com.android.tools.smali.dexlib2.immutable.instruction.ImmutableInstruction35c;
+import com.android.tools.smali.dexlib2.immutable.reference.ImmutableMethodReference;
+import com.android.tools.smali.dexlib2.rewriter.DexRewriter;
+import com.android.tools.smali.dexlib2.rewriter.MethodRewriter;
+import com.android.tools.smali.dexlib2.rewriter.Rewriter;
+import com.android.tools.smali.dexlib2.rewriter.RewriterModule;
+import com.android.tools.smali.dexlib2.rewriter.Rewriters;
+
 
 import java.io.File;
 import java.io.FileInputStream;
@@ -37,6 +48,8 @@ import java.util.zip.CRC32;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
+
+import yhjmew.no.ore.ui.utils.Utils;
 
 public class ApkProcessor {
 
@@ -58,10 +71,14 @@ public class ApkProcessor {
      */
     private static final long FIXED_DOS_TIME = 0x38210000L;   // 2008-01-01 00:00 的 DOS 位域
 
-    /** 2008-01-01 00:00:00 UTC 的毫秒值，反射失败时兜底用 */
+    /**
+     * 2008-01-01 00:00:00 UTC 的毫秒值，反射失败时兜底用
+     */
     private static final long FIXED_EPOCH_MS = 1199145600000L;
 
-    /** 注入 dex 的独有类名前缀，用来识别「上次打包的产物」 */
+    /**
+     * 注入 dex 的独有类名前缀，用来识别「上次打包的产物」
+     */
     private static final byte[] INJECTED_DEX_MARKER =
             "Ldev/yejdhi/loader/".getBytes(java.nio.charset.Charset.forName("UTF-8"));
 
@@ -72,9 +89,12 @@ public class ApkProcessor {
 
     private int currentSoType = SO_TYPE_STANDALONE;
 
+
     public interface ProgressCallback {
         void onProgressUpdate(int current, int max);
+
         void onLog(String message);
+
         void setIndeterminate(boolean isIndeterminate);
     }
 
@@ -126,8 +146,8 @@ public class ApkProcessor {
     /**
      * 处理 APK（主入口）
      */
-    public void processApk(Uri uri, boolean isCloneMode, String oldPkg, String targetPkg, 
-                          String originalFileName, String originalDirectory) throws Exception {
+    public void processApk(Uri uri, boolean isCloneMode, String oldPkg, String targetPkg,
+                           String originalFileName, String originalDirectory) throws Exception {
         progressCallback.setIndeterminate(true);
 
         File cacheDir = context.getExternalCacheDir();
@@ -172,7 +192,8 @@ public class ApkProcessor {
                     || !finalOutputFile.getParentFile().exists()
                     || !finalOutputFile.getParentFile().canWrite()) {
                 progressCallback.onLog(context.getString(R.string.log_warn_fallback_dir));
-                finalOutputFile = new File(Environment.getExternalStorageDirectory() + "/Download", newFileName);
+                finalOutputFile =
+                        new File(Environment.getExternalStorageDirectory() + "/Download", newFileName);
             }
 
             progressCallback.onLog(context.getString(R.string.log_exporting));
@@ -296,7 +317,8 @@ public class ApkProcessor {
                     byte[] originalBytes = Utils.readAllBytes(is);
                     is.close();
 
-                    byte[] patchedBytes = manifestPatcher.patchBinaryManifest(originalBytes, oldPkg, targetPkg);
+                    byte[] patchedBytes =
+                            manifestPatcher.patchBinaryManifest(originalBytes, oldPkg, targetPkg);
                     putModifiedEntry(zos, entry, entryName, patchedBytes);
                     manifestPatched = true;
                     continue;
@@ -307,7 +329,8 @@ public class ApkProcessor {
                     byte[] originalBytes = Utils.readAllBytes(is);
                     is.close();
 
-                    byte[] patchedBytes = manifestPatcher.patchResourcesArsc(originalBytes, oldPkg, targetPkg);
+                    byte[] patchedBytes =
+                            manifestPatcher.patchResourcesArsc(originalBytes, oldPkg, targetPkg);
                     putModifiedEntry(zos, entry, entryName, patchedBytes);
                     arscPatched = true;
                     continue;
@@ -318,7 +341,8 @@ public class ApkProcessor {
                     byte[] originalBytes = Utils.readAllBytes(is);
                     is.close();
 
-                    byte[] patchedBytes = manifestPatcher.patchPackageInfoXml(originalBytes, oldPkg, targetPkg);
+                    byte[] patchedBytes =
+                            manifestPatcher.patchPackageInfoXml(originalBytes, oldPkg, targetPkg);
                     putModifiedEntry(zos, entry, entryName, patchedBytes);
                     packageInfoFound = true;
                     continue;
@@ -340,7 +364,7 @@ public class ApkProcessor {
                     try {
                         injected = processAndCheckDex(tempDexIn, tempDexOut, entryName);
                     } catch (Exception e) {
-                        progressCallback.onLog(context.getString(R.string.log_dex_failed) + entryName + "): " + Utils.getFullStackTrace(e));
+                        progressCallback.onLog(context.getString(R.string.log_dex_failed) + entryName + "): " + Log.getStackTraceString(e));
                     }
 
                     if (injected) {
@@ -444,16 +468,16 @@ public class ApkProcessor {
      */
     private boolean alreadyInjectedLoadLibrary(List<Instruction> instructions) {
         for (Instruction instr : instructions) {
-            if (!(instr instanceof org.jf.dexlib2.iface.instruction.ReferenceInstruction)) {
+            if (!(instr instanceof ReferenceInstruction)) {
                 continue;
             }
-            org.jf.dexlib2.iface.reference.Reference ref =
-                    ((org.jf.dexlib2.iface.instruction.ReferenceInstruction) instr).getReference();
-            if (!(ref instanceof org.jf.dexlib2.iface.reference.MethodReference)) {
+    Reference ref =
+                    ((ReferenceInstruction) instr).getReference();
+            if (!(ref instanceof MethodReference)) {
                 continue;
             }
-            org.jf.dexlib2.iface.reference.MethodReference mr =
-                    (org.jf.dexlib2.iface.reference.MethodReference) ref;
+            MethodReference mr =
+                    (MethodReference) ref;
             if ("Lcom/mojang/minecraftpe/SoLoader;".equals(mr.getDefiningClass())
                     && "loadLibrary".equals(mr.getName())) {
                 return true;
@@ -522,7 +546,8 @@ public class ApkProcessor {
                 return new MethodRewriter(rewriters) {
                     @Override
                     public Method rewrite(Method method) {
-                        if (method.getDefiningClass().equals("Lcom/mojang/minecraftpe/MainActivity;")
+                        if (method.getDefiningClass()
+                                .equals("Lcom/mojang/minecraftpe/MainActivity;")
                                 && method.getName().equals("onCreate")) {
 
                             MethodImplementation origImpl = method.getImplementation();
@@ -568,29 +593,30 @@ public class ApkProcessor {
 
                                 instructions.add(0, newInstr);
 
-                                List<org.jf.dexlib2.iface.TryBlock<? extends org.jf.dexlib2.iface.ExceptionHandler>> newTryBlocks = 
-                                        new ArrayList<org.jf.dexlib2.iface.TryBlock<? extends org.jf.dexlib2.iface.ExceptionHandler>>();
+                                List<TryBlock<? extends ExceptionHandler>>
+                                        newTryBlocks =
+                                        new ArrayList<TryBlock<? extends ExceptionHandler>>();
 
-                                for (org.jf.dexlib2.iface.TryBlock<? extends org.jf.dexlib2.iface.ExceptionHandler> tryBlock : origImpl.getTryBlocks()) {
-                                    List<org.jf.dexlib2.iface.ExceptionHandler> newHandlers = 
-                                            new ArrayList<org.jf.dexlib2.iface.ExceptionHandler>();
+                                for (TryBlock<? extends ExceptionHandler> tryBlock : origImpl.getTryBlocks()) {
+                                    List<ExceptionHandler> newHandlers =
+                                            new ArrayList<ExceptionHandler>();
 
-                                    for (org.jf.dexlib2.iface.ExceptionHandler handler : tryBlock.getExceptionHandlers()) {
-                                        newHandlers.add(new org.jf.dexlib2.immutable.ImmutableExceptionHandler(
+                                    for (ExceptionHandler handler : tryBlock.getExceptionHandlers()) {
+                                        newHandlers.add(new ImmutableExceptionHandler(
                                                 handler.getExceptionType(),
                                                 handler.getHandlerCodeAddress() + CODE_UNIT_SHIFT
                                         ));
                                     }
 
-                                    newTryBlocks.add(new org.jf.dexlib2.immutable.ImmutableTryBlock(
+                                    newTryBlocks.add(new ImmutableTryBlock(
                                             tryBlock.getStartCodeAddress() + CODE_UNIT_SHIFT,
                                             tryBlock.getCodeUnitCount(),
                                             newHandlers
                                     ));
                                 }
 
-                                List<org.jf.dexlib2.iface.debug.DebugItem> emptyDebugItems = 
-                                        new ArrayList<org.jf.dexlib2.iface.debug.DebugItem>();
+                                List<DebugItem> emptyDebugItems =
+                                        new ArrayList<DebugItem>();
 
                                 MethodImplementation newImpl = new ImmutableMethodImplementation(
                                         regCount,
@@ -638,7 +664,7 @@ public class ApkProcessor {
                 byte[] data = Utils.readAllBytes(is);
                 is.close();
 
-                                entry.setMethod(ZipEntry.STORED);
+                entry.setMethod(ZipEntry.STORED);
                 entry.setSize(data.length);
                 entry.setCompressedSize(data.length);
 
@@ -660,14 +686,17 @@ public class ApkProcessor {
             progressCallback.onLog(context.getString(R.string.log_inject_ok) + zipPath);
         } catch (Exception e) {
             progressCallback.onLog(context.getString(R.string.err_injection_failed) + assetName);
-            progressCallback.onLog(context.getString(R.string.err_reason) + e.getClass().getSimpleName() + ": " + e.getMessage());
+            progressCallback.onLog(context.getString(R.string.err_reason) + e.getClass()
+                    .getSimpleName() + ": " + e.getMessage());
         }
     }
 
     /**
      * 对齐到 4K
      */
-    /** ZipEntry 里真正被写进 ZIP 的 DOS 时间字段 */
+    /**
+     * ZipEntry 里真正被写进 ZIP 的 DOS 时间字段
+     */
     private static java.lang.reflect.Field sDosTimeField;
     private static boolean sDosTimeFieldReady;
 
@@ -712,7 +741,8 @@ public class ApkProcessor {
 
     private void alignTo4K(ZipOutputStream zos) throws Exception {
         try {
-            java.lang.reflect.Field writtenField = java.util.zip.DeflaterOutputStream.class.getDeclaredField("written");
+            java.lang.reflect.Field writtenField =
+                    java.util.zip.DeflaterOutputStream.class.getDeclaredField("written");
             writtenField.setAccessible(true);
             long written = writtenField.getLong(zos);
 
